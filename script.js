@@ -65,7 +65,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (cfg.birthDate) {
       const birthDate = new Date(cfg.birthDate);
       const renderUnit = (val, label) => `
-        <div class="px-4 py-2.5 rounded-2xl bg-white/15 backdrop-blur-md border border-white/25 min-w-[72px]">
+        <div class="px-4 py-2.5 rounded-2xl bg-white/15 border border-white/25 min-w-[72px]">
           <div class="text-2xl sm:text-3xl font-bold text-white leading-none">${val}</div>
           <div class="text-[11px] uppercase tracking-wider text-pink-100 mt-1">${label}</div>
         </div>
@@ -1258,47 +1258,58 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // ============================================================
-  // 12. Falling Sakura Petals Canvas
+  // 12. Falling Sakura Petals Canvas (Optimized ~30fps, Auto-Pauses)
   // ============================================================
   const sakuraCanvas = document.getElementById('sakura-canvas');
   if (sakuraCanvas) {
     const ctx = sakuraCanvas.getContext('2d');
     let petals = [];
-    const numPetals = window.innerWidth < 640 ? 18 : 34;
+    const numPetals = window.innerWidth < 640 ? 12 : 20;
+    let lastSakuraFrame = 0;
+    const FRAME_INTERVAL = 33; // ~30fps — buttery smooth & 50% less CPU/GPU
 
     function resizeSakura() {
       sakuraCanvas.width = window.innerWidth;
       sakuraCanvas.height = window.innerHeight;
     }
-    window.addEventListener('resize', resizeSakura);
+    window.addEventListener('resize', resizeSakura, { passive: true });
     resizeSakura();
 
     function createPetal(initial = false) {
       return {
         x: Math.random() * sakuraCanvas.width,
         y: initial ? Math.random() * sakuraCanvas.height : -20,
-        size: 8 + Math.random() * 10,
-        speedX: 0.6 + Math.random() * 1.2,
-        speedY: 0.8 + Math.random() * 1.1,
+        size: 7 + Math.random() * 8,
+        speedX: 0.7 + Math.random() * 1.1,
+        speedY: 1.0 + Math.random() * 1.2,
         angle: Math.random() * Math.PI * 2,
-        spin: (Math.random() - 0.5) * 0.04,
-        opacity: 0.45 + Math.random() * 0.4,
+        spin: (Math.random() - 0.5) * 0.05,
+        opacity: 0.45 + Math.random() * 0.35,
         color: Math.random() > 0.5 ? '#fbcfe8' : '#f9a8d4'
       };
     }
 
     for (let i = 0; i < numPetals; i++) petals.push(createPetal(true));
 
-    function animateSakura() {
+    function animateSakura(timestamp) {
+      requestAnimationFrame(animateSakura);
+
+      // Pause drawing while locked or tab is hidden to save battery & GPU
+      if (document.hidden || document.body.classList.contains('site-locked')) return;
+      if (timestamp - lastSakuraFrame < FRAME_INTERVAL) return;
+      lastSakuraFrame = timestamp;
+
       ctx.clearRect(0, 0, sakuraCanvas.width, sakuraCanvas.height);
-      petals.forEach((p, idx) => {
-        p.x += p.speedX + Math.sin(p.angle) * 0.4;
+      for (let i = 0; i < petals.length; i++) {
+        const p = petals[i];
+        p.x += p.speedX + Math.sin(p.angle) * 0.35;
         p.y += p.speedY;
         p.angle += p.spin;
 
         if (p.y > sakuraCanvas.height + 25 || p.x > sakuraCanvas.width + 25) {
-          petals[idx] = createPetal(false);
-          petals[idx].x = Math.random() * sakuraCanvas.width - 60;
+          petals[i] = createPetal(false);
+          petals[i].x = Math.random() * sakuraCanvas.width - 40;
+          continue;
         }
 
         ctx.save();
@@ -1307,17 +1318,13 @@ document.addEventListener('DOMContentLoaded', () => {
         ctx.globalAlpha = p.opacity;
         ctx.fillStyle = p.color;
         ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.bezierCurveTo(p.size / 2, -p.size / 2, p.size, 0, p.size / 2, p.size / 2);
-        ctx.bezierCurveTo(0, p.size, -p.size / 2, 0, 0, 0);
-        ctx.closePath();
+        ctx.ellipse(0, 0, p.size * 0.65, p.size * 0.38, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
-      });
-      requestAnimationFrame(animateSakura);
+      }
     }
 
-    animateSakura();
+    requestAnimationFrame(animateSakura);
   }
 
   // ============================================================
@@ -1342,9 +1349,10 @@ document.addEventListener('DOMContentLoaded', () => {
   // ============================================================
   if (typeof AOS !== 'undefined') {
     AOS.init({
-      duration: 850,
+      duration: 650,
       once: true,
-      offset: 60
+      offset: 50,
+      throttleDelay: 120
     });
   }
 });
